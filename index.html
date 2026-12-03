@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Сервиз</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Сервиз">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111111">
+
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<style>
+  /* тъмна тема и за системните елементи: клавиатура, лентата над нея, полета */
+  :root { color-scheme: dark; background: #111; }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; width: 100%; max-width: 100%; margin: 0; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y;
+               background: #111; color: #eee; font-family: -apple-system, system-ui, sans-serif; }
+  #loader { position: fixed; inset: 0; z-index: 50; background: #111; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 14px; transition: opacity .35s; }
+  #loader.hide { opacity: 0; pointer-events: none; }
+  #loader .logo { font-size: 44px; }
+  #loader .ttl { font-size: 20px; font-weight: 600; color: #fff; }
+  #loader .track { width: 72%; max-width: 320px; height: 10px; background: #2a2a2a; border-radius: 6px; overflow: hidden; }
+  #loader .fill { height: 100%; width: 0; background: linear-gradient(90deg, #e65100, #ffb74d); border-radius: 6px; transition: width .2s linear; }
+  #loader .pct { font-size: 28px; font-weight: 700; color: #ff9800; font-variant-numeric: tabular-nums; }
+  #loader .stage { font-size: 14px; color: #888; min-height: 18px; }
+  #refreshing { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 40; background: #2a1a05;
+                border: 1px solid #e65100; color: #ffcc80; font-size: 13px; padding: 6px 12px; border-radius: 14px; }
+  @media (prefers-reduced-motion: reduce) { #loader .fill { transition: none; } }
+  .tabs { padding-top: env(safe-area-inset-top); }
+  .tabs { display: flex; position: sticky; top: 0; background: #1b1b1b; z-index: 2; }
+  .tabs button { flex: 1; padding: 14px 4px; border: 0; background: none; color: #999; font-size: 15px; }
+  .tabs button.active { color: #fff; border-bottom: 3px solid #ff9800; }
+  section { display: none; padding: 16px; width: 100%; overflow: hidden; }
+  section.active { display: block; }
+  label { display: block; margin: 14px 0 6px; color: #aaa; font-size: 14px; }
+  input, textarea { display: block; width: 100%; min-width: 0; -webkit-appearance: none; appearance: none; padding: 12px; font-size: 17px;
+                    border-radius: 8px; border: 1px solid #333; background: #222; color: #eee; font-family: inherit; }
+  textarea { min-height: 70px; resize: vertical; }
+  input[type=date] { min-height: 48px; }
+  input.plate { text-transform: uppercase; font-size: 22px; letter-spacing: 1px; text-align: center; font-weight: 600; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 12px; border-radius: 16px;
+          background: #222; border: 1px solid #333; color: #ddd; font-size: 14px; }
+  .chip.sel { background: #e65100; border-color: #ff9800; color: #fff; }
+  .go { margin-top: 20px; width: 100%; padding: 16px; font-size: 18px; background: #ff9800; color: #111; font-weight: 600; border: 0; border-radius: 8px; }
+  .btn { width: 100%; padding: 12px; font-size: 15px; background: #222; color: #ccc; border: 1px solid #333; border-radius: 8px; margin-top: 10px; }
+  .btn.danger { color: #e57373; border-color: #5a2a2a; }
+  button:disabled { opacity: .5; }
+  .msg { margin-top: 12px; min-height: 20px; font-size: 15px; }
+  .ok { color: #81c784; } .err { color: #e57373; }
+  .hint { color: #777; font-size: 13px; margin-top: 4px; }
+  .sub { color: #888; font-size: 13px; }
+  .known { display: none; margin-top: 10px; padding: 12px; border-radius: 10px; background: #1f2a1f; border: 1px solid #2e4d2e; font-size: 14px; }
+  .known b { color: #fff; }
+  a.call { color: #81c784; text-decoration: none; margin-left: 6px; white-space: nowrap; }
+  .editbar { display: none; background: #2a2410; border: 1px solid #6b5a1e; color: #e6c35c; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+  .job { padding: 10px 0; border-bottom: 1px solid #222; font-size: 14px; cursor: pointer; }
+  .job .top { display: flex; justify-content: space-between; gap: 8px; }
+  .job .top span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ccc; }
+  .job .top span:last-child { flex-shrink: 0; font-weight: 600; }
+  .job .proc { color: #eee; margin-top: 3px; }
+  .job.full .top span:first-child { white-space: normal; }
+  .job .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 14px; color: #ccc; }
+  .job .meta .lbl { color: #777; font-size: 12px; margin-right: 2px; }
+  .job .meta .pl { color: #ff9800; letter-spacing: .5px; }
+  .job .acts { display: none; margin-top: 8px; }
+  .job.open { background: #1f1f1f; border-radius: 8px; padding: 10px; }
+  .job.open .acts { display: block; }
+  .editbtn { padding: 9px 14px; font-size: 14px; border-radius: 8px; border: 1px solid #ff9800; background: none; color: #ff9800; }
+  #recent .job .acts { display: none !important; }
+  .car { background: #1b1b1b; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .car summary { list-style: none; cursor: pointer; }
+  .car summary::-webkit-details-marker { display: none; }
+  .car .ttl { font-size: 17px; font-weight: 600; }
+  .car .ttl .pl { color: #ff9800; margin-right: 6px; }
+  .search { padding-bottom: 8px; }
+  .pchip { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #2a1a05; border: 1px solid #e65100;
+           border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 14px; }
+  .pchip button { background: none; border: 0; color: #ff9800; font-size: 14px; }
+  table.yt tr.clk { cursor: pointer; }
+  table.yt tr.clk td:first-child { color: #ff9800; }
+  .pick a { color: #ff9800; margin-left: 6px; }
+  .card { background: #1b1b1b; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; color: #999; font-weight: 500; }
+  .big { font-size: 32px; font-weight: 700; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; font-size: 14px; color: #ccc; }
+  .kpis b { color: #fff; }
+  .up { color: #81c784; } .down { color: #e57373; }
+  .seg { display: flex; gap: 6px; margin-bottom: 10px; }
+  .seg button { flex: 1; padding: 8px 2px; font-size: 13px; border-radius: 8px; border: 1px solid #333; background: #222; color: #aaa; }
+  .seg button.on { background: #e65100; border-color: #ff9800; color: #fff; }
+  .vbars { display: flex; align-items: flex-end; gap: 3px; height: 180px; padding-top: 4px; }
+  .vbars .v { font-size: 11px; color: #ddd; margin-bottom: 3px; white-space: nowrap; }
+  .vbars.many .v { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10px; margin-bottom: 4px; }
+  .vbars .c { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; cursor: pointer; }
+  .vbars .b { width: 100%; background: #ff9800; border-radius: 3px 3px 0 0; min-height: 2px; opacity: .8; }
+  .vbars .c.cur .b { opacity: 1; background: #ffb74d; }
+  .vbars .c.sel .b { background: #fff; }
+  .xl { display: flex; gap: 3px; font-size: 11px; color: #777; margin-top: 4px; }
+  .xl span { flex: 1; min-width: 0; text-align: center; overflow: visible; white-space: nowrap; }
+  .xl span:first-child { text-align: left; } .xl span:last-child { text-align: right; direction: rtl; }
+  .pick { min-height: 20px; font-size: 14px; margin-top: 8px; color: #ddd; }
+  table.yt { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.yt th { text-align: right; color: #888; font-weight: 500; padding: 6px 4px; border-bottom: 1px solid #333; }
+  table.yt th:first-child, table.yt td:first-child { text-align: left; }
+  table.yt td { text-align: right; padding: 7px 4px; border-bottom: 1px solid #222; white-space: nowrap; }
+  .hb { margin: 7px 0; }
+  details.grp summary { list-style: none; cursor: pointer; }
+  details.grp summary::-webkit-details-marker { display: none; }
+  .grp-items { padding: 0 0 8px 10px; }
+  .hb .h { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .hb .h span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hb .t { height: 7px; background: #2a2a2a; border-radius: 4px; margin-top: 3px; overflow: hidden; }
+  .hb .t div { height: 100%; background: #ff9800; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="loader">
+  <div class="logo">🔧</div>
+  <div class="ttl">Сервиз</div>
+  <div class="track"><div class="fill" id="ldFill"></div></div>
+  <div class="pct" id="ldPct">0%</div>
+  <div class="stage" id="ldStage">Свързване…</div>
+</div>
+<div id="refreshing">⟳ обновяване на данните…</div>
+<div class="tabs">
+  <button class="active" data-t="add">Нов запис</button>
+  <button data-t="find">Търсене</button>
+  <button data-t="stats">Анализ</button>
+</div>
+
+<!-- РЕМОНТ -->
+<section id="add" class="active">
+  <div id="editBar" class="editbar"></div>
+
+  <label>Номер</label>
+  <input id="plate" name="svc-plate" class="plate" type="text" placeholder="CA 1234 AB" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" data-form-type="other">
+  <div id="known" class="known"></div>
+
+  <div class="row">
+    <div>
+      <label>Клиент</label>
+      <input id="client" type="text" placeholder="Име" autocomplete="off">
+    </div>
+    <div>
+      <label>Телефон</label>
+      <input id="phone" type="tel" inputmode="tel" placeholder="0888 123 456" autocomplete="off">
+    </div>
+  </div>
+
+  <div class="row">
+    <div>
+      <label>Марка</label>
+      <input id="brand" type="text" placeholder="Audi" autocomplete="off">
+    </div>
+    <div>
+      <label>Модел</label>
+      <input id="model" type="text" placeholder="A3" autocomplete="off">
+    </div>
+  </div>
+  <div id="brandChips" class="chips"></div>
+  <div id="modelChips" class="chips"></div>
+  <div class="hint">Марките и моделите са от каталога (sheet „Марки_модели“). След модела можеш да допишеш поколение или двигател, напр. „Golf 4“, „E220 CDI“.</div>
+
+  <div class="row">
+    <div>
+      <label>Километри</label>
+      <input id="km" type="text" inputmode="numeric" placeholder="км">
+    </div>
+    <div>
+      <label>Цена (€)</label>
+      <input id="price" type="text" inputmode="decimal" placeholder="0.00">
+    </div>
+  </div>
+
+  <label>Процедура</label>
+  <textarea id="proc" placeholder="напр. смяна масло + филтри"></textarea>
+  <div id="procChips" class="chips"></div>
+
+  <label>Дата</label>
+  <input id="date" type="date">
+
+  <button id="save" class="go">Запиши</button>
+  <button id="del" class="btn danger" style="display:none">Изтрий записа</button>
+  <button id="cancel" class="btn" style="display:none">Откажи редакцията</button>
+  <div id="msg" class="msg"></div>
+
+  <label style="margin-top:24px">Последни <span class="hint">(натисни запис, за да го редактираш)</span></label>
+  <div id="recent"></div>
+</section>
+
+<!-- ТЪРСЕНЕ -->
+<section id="find">
+  <div class="search">
+    <div id="periodChip" class="pchip" style="display:none"></div>
+    <input id="q" name="svc-find" type="text" inputmode="search" enterkeyhint="search" placeholder="Търси: кола, клиент, процедура…"
+           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
+    <div id="qinfo" class="hint"></div>
+  </div>
+  <div id="results"></div>
+</section>
+
+<!-- АНАЛИЗ -->
+<section id="stats">
+  <div id="statsBody"></div>
+</section>
+
+<script>
+  // ===== GitHub Pages: връзка с Apps Script =====
+  const API_URL = 'https://script.google.com/macros/s/AKfycbyhm5ql5TfV6dGnrM38wYROTqj37e8p8ZwPVoQcqgv2_QN_xddgLCO2pfDS_syBG00/exec';
+  // ключът идва от адреса: https://…github.io/servis/#k=КЛЮЧ (пази се и локално)
+  const TOKEN = (function () {
+    const m = location.hash.match(/k=([A-Za-z0-9]+)/);
+    try {
+      if (m) localStorage.setItem('svc_token', m[1]);
+      return m ? m[1] : (localStorage.getItem('svc_token') || '');
+    } catch (e) { return m ? m[1] : ''; }
+  })();
+  // заместител на google.script.run – същият интерфейс, но през fetch към Apps Script
+  function makeRunner() {
+    let ok = () => {}, fail = () => {};
+    const r = new Proxy({}, {
+      get(_, fn) {
+        if (fn === 'withSuccessHandler') return f => { ok = f; return r; };
+        if (fn === 'withFailureHandler') return f => { fail = f; return r; };
+        return (...args) => {
+          fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+            .then(res => res.json())
+            .then(j => j.ok ? ok(j.result) : fail(new Error(j.error || 'Грешка')))
+            .catch(e => fail(new Error('Няма връзка със сървъра (' + e.message + ')')));
+        };
+      }
+    });
+    return r;
+  }
+  window.google = { script: { get run() { return makeRunner(); } } };
+  if (!TOKEN) {
+    document.addEventListener('DOMContentLoaded', () => {});
+    setTimeout(() => {
+      const l = document.getElementById('loader');
+      if (l) l.innerHTML = '<div class="logo">🔒</div><div class="ttl">Липсва ключ</div><div class="stage" style="max-width:300px;text-align:center">Отвори приложението от линка с ключа (…#k=…).</div>';
+    }, 0);
+  }
+  let loaded = false;
+  const $ = id => document.getElementById(id);
+  let jobs = [];          // {row, iso, plate, brand, model, km, proc, eur}
+  let catalog = {};       // { марка: [модели] } – официалният каталог
+  let editing = null;
+
+  // ---------- помощни ----------
+  const PL = { 'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'У': 'Y', 'Х': 'X' };
+  const normPlate = p => String(p || '').toUpperCase().replace(/[\s\-]/g, '').replace(/[АВЕКМНОРСТУХ]/g, c => PL[c]);
+  const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+  const eur = v => (v === '' || v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const kmf = v => (v === '' || v == null || isNaN(v)) ? '' : Number(v).toLocaleString('bg-BG') + ' км';
+  const dt = iso => iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '–';
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const num = v => { const t = String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.'); return t === '' ? NaN : Number(t); };
+  const msg = (t, ok) => { $('msg').textContent = t; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+  const TODAY = today();
+  // дата в бъдещето (напр. 2823 вместо 2023) = грешка при въвеждане → отива най-отзад и се маркира
+  const isBad = j => j._bad;
+  // производни полета се смятат веднъж при зареждане/запис, не при всяко търсене
+  function enrich(j) {
+    j._bad = !j.iso || j.iso > TODAY;
+    j._ym = j.iso ? j.iso.slice(0, 7) : '';
+    j._np = normPlate(j.plate);
+    j._key = j._np || ((j.brand + '|' + j.model).toLowerCase());
+    j._rent = /наем/i.test(j.brand + ' ' + j.model) && !j.plate;
+    j._eur = Number(j.eur) || 0;
+    j._hay = (j.plate + ' ' + j._np + ' ' + j.brand + ' ' + j.model + ' ' + j.proc + ' ' + (j.client || '') + ' ' + (j.phone || '')).toLowerCase();
+    return j;
+  }
+  const unpack = a => enrich({ row: a[0], iso: a[1], plate: a[2], brand: a[3], model: a[4], km: a[5], proc: a[6], eur: a[7], client: a[8] || '', phone: a[9] || '' });
+  // телефон за линкове: 0888… → +359888…
+  const intl = p => { const d = String(p || '').replace(/[^\d+]/g, ''); return d.startsWith('+') ? d : d.startsWith('00') ? '+' + d.slice(2) : d.startsWith('359') ? '+' + d : d.startsWith('0') ? '+359' + d.slice(1) : d; };
+  // само обаждане: натискането отваря набиране на номера от телефона
+  const phoneLinks = p => p ? ' <a class="call" href="tel:' + intl(p) + '">📞 ' + esc(p) + '</a>' : '';
+  // последните известни клиент и телефон за кола
+  function ownerOf(np) {
+    let best = null;
+    jobs.forEach(j => { if (j._np === np && (j.client || j.phone) && (!best || j.iso > best.iso)) best = j; });
+    return best ? { client: best.client, phone: best.phone } : null;
+  }
+  const byDateDesc = (a, b) => (a._bad - b._bad) || (a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : 0) || b.row - a.row;
+  const carKey = j => j._key;
+  let statsCache = {};       // готов HTML на анализа по режим; нулира се при промяна на данните
+  const dirty = () => { statsCache = {}; };
+
+  // ---------- табове ----------
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.t));
+  function showTab(t) {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x.dataset.t === t));
+    document.querySelectorAll('section').forEach(x => x.classList.toggle('active', x.id === t));
+    if (!loaded) { if (t !== 'add') (t === 'stats' ? $('statsBody') : $('results')).innerHTML = '<div class="hint">Зареждане на данните…</div>'; return; }
+    if (t === 'find') renderResults();   // без автоматичен фокус – клавиатурата излиза чак при натискане на полето
+    if (t === 'stats') renderStats();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- подсказки ----------
+  function counts(list, f) {
+    const m = {};
+    list.forEach(j => { const v = f(j); if (!v) return; const k = v.toLowerCase(); (m[k] = m[k] || { v: v, n: 0 }).n++; });
+    return Object.values(m).sort((a, b) => b.n - a.n);
+  }
+  // Марки само от каталога: първо най-често ползваните в сервиза, после по азбучен ред
+  function brandList() {
+    const freq = {};
+    jobs.forEach(j => { freq[j.brand] = (freq[j.brand] || 0) + 1; });
+    return Object.keys(catalog).sort((a, b) => (freq[b] || 0) - (freq[a] || 0) || a.localeCompare(b));
+  }
+  function catBrand(typed) {
+    const t = typed.trim().toLowerCase();
+    return Object.keys(catalog).find(b => b.toLowerCase() === t) || '';
+  }
+  // Модели само от каталога за марката: първо най-ползваните, после в реда на каталога
+  function modelList(brand) {
+    const list = catalog[brand] || [];
+    const freq = {};
+    jobs.filter(j => j.brand === brand).forEach(j => {
+      const m = list.filter(c => j.model.toLowerCase().indexOf(c.toLowerCase()) === 0).sort((a, b) => b.length - a.length)[0];
+      if (m) freq[m] = (freq[m] || 0) + 1;
+    });
+    return list.slice().sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
+  }
+  function procParts() {
+    const m = {};
+    jobs.forEach(j => String(j.proc || '').split(/[+,;]/).forEach(p => {
+      const t = p.trim().replace(/\s+/g, ' ');
+      if (t.length < 3) return;
+      const k = t.toLowerCase();
+      (m[k] = m[k] || { v: t, n: 0 }).n++;
+    }));
+    return Object.values(m).sort((a, b) => b.n - a.n).map(x => x.v);
+  }
+
+  function chips(box, items, current, onPick, max) {
+    box.innerHTML = '';
+    const typed = current.trim().toLowerCase();
+    const starts = items.filter(x => !typed || x.toLowerCase().indexOf(typed) === 0);
+    const inner = typed ? items.filter(x => x.toLowerCase().indexOf(typed) > 0) : [];
+    starts.concat(inner).slice(0, max || 12).forEach(x => {
+      const el = document.createElement('button');
+      el.className = 'chip' + (x.toLowerCase() === typed ? ' sel' : '');
+      el.textContent = x;
+      el.onclick = () => onPick(x);
+      box.appendChild(el);
+    });
+  }
+  function renderBrandChips() {
+    chips($('brandChips'), brandList(), $('brand').value, b => {
+      $('brand').value = b; $('brandChips').innerHTML = ''; renderModelChips(); $('model').focus();
+    }, 14);
+  }
+  function renderModelChips() {
+    const b = catBrand($('brand').value);
+    if (!b) { $('modelChips').innerHTML = ''; return; }
+    const typed = $('model').value.trim().toLowerCase();
+    const list = modelList(b);
+    // ако вече е въведен модел от каталога + допълнение (напр. "Golf 4"), не пречим
+    if (typed && list.some(c => typed.indexOf(c.toLowerCase() + ' ') === 0)) { $('modelChips').innerHTML = ''; return; }
+    chips($('modelChips'), list, $('model').value, m => {
+      $('model').value = m + ' '; $('modelChips').innerHTML = ''; $('model').focus();
+    }, 16);
+  }
+  let procCache = [];
+  function renderProcChips() {
+    const cur = $('proc').value;
+    const last = cur.split(/[+,;]/).pop();
+    chips($('procChips'), procCache, last, p => {
+      const parts = cur.split(/\s*\+\s*/);
+      parts[parts.length - 1] = p;
+      $('proc').value = parts.filter(Boolean).join(' + ') + ' + ';
+      $('proc').focus();
+      renderProcChips();
+    }, 14);
+  }
+  $('brand').oninput = () => { renderBrandChips(); renderModelChips(); };
+  $('brand').onfocus = renderBrandChips;
+  $('model').oninput = renderModelChips;
+  $('model').onfocus = renderModelChips;
+  $('proc').oninput = renderProcChips;
+
+  // ---------- позната кола по номер ----------
+  $('plate').oninput = () => {
+    const p = normPlate($('plate').value);
+    const box = $('known');
+    if (p.length < 4) { box.style.display = 'none'; return; }
+    const hist = jobs.filter(j => j._np === p).sort(byDateDesc);
+    if (!hist.length) { box.style.display = 'none'; return; }
+    const last = hist[0];
+    const maxKm = Math.max.apply(null, hist.map(j => Number(j.km) || 0));
+    const total = hist.reduce((s, j) => s + (Number(j.eur) || 0), 0);
+    const own = ownerOf(p);
+    box.innerHTML = '<b>' + esc(last.brand + ' ' + last.model) + '</b> · ' + hist.length + ' ремонта · ' + eur(total) +
+      (own ? '<br>' + esc(own.client || '') + phoneLinks(own.phone) : '') +
+      (maxKm ? '<br><span class="sub">последно ' + kmf(maxKm) + ' · ' + dt(last.iso) + '</span>' : '') +
+      '<div style="margin-top:6px">' + hist.slice(0, 4).map(j => '<div class="sub">' + dt(j.iso) + ' · ' + esc(j.proc) + ' · ' + eur(j.eur) + '</div>').join('') + '</div>';
+    box.style.display = 'block';
+    if (!editing && !$('brand').value) $('brand').value = last.brand;
+    if (!editing && !$('model').value) $('model').value = last.model;
+    if (!editing && maxKm) $('km').placeholder = 'посл. ' + maxKm;
+    if (!editing && own && !$('client').value) $('client').value = own.client || '';
+    if (!editing && own && !$('phone').value) $('phone').value = own.phone || '';
+  };
+
+  // ---------- последни / редакция ----------
+  function jobHtml(j, showCar) {
+    if (showCar === 'full') {
+      // търсене: цялата информация, без съкращаване
+      return '<div class="job full" data-row="' + j.row + '">' +
+        '<div class="top"><span>' + (isBad(j) ? '<span class="err">⚠ ' + (j.iso ? dt(j.iso) : 'без дата') + '</span>' : dt(j.iso)) +
+        '</span><span>' + eur(j.eur) + '</span></div>' +
+        '<div class="meta"><span><span class="lbl">Номер</span> ' + (j.plate ? '<b class="pl">' + esc(j.plate) + '</b>' : '<span class="sub">няма</span>') + '</span>' +
+        '<span><span class="lbl">Км</span> ' + (j.km !== '' ? kmf(j.km) : '<span class="sub">–</span>') + '</span>' +
+        '<span><span class="lbl">Кола</span> ' + esc(j.brand + ' ' + j.model) + '</span>' +
+        (function () {
+          // клиентът от самия запис, а ако няма – последният известен за тази кола
+          const o = (j.client || j.phone) ? j : (j._np ? ownerOf(j._np) : null);
+          return o && (o.client || o.phone) ? '<span><span class="lbl">Клиент</span> ' + esc(o.client || '') + phoneLinks(o.phone) + '</span>' : '';
+        })() + '</div>' +
+        '<div class="proc">' + esc(j.proc) + '</div>' +
+        '<div class="acts"><button class="editbtn" data-row="' + j.row + '">✎ Редактирай</button></div></div>';
+    }
+    return '<div class="job" data-row="' + j.row + '"><div class="top"><span>' +
+      (isBad(j) ? '<span class="err">⚠ ' + (j.iso ? dt(j.iso) : 'без дата') + '</span>' : dt(j.iso)) +
+      (showCar ? ' · ' + (j.plate ? '<b style="color:#ff9800">' + esc(j.plate) + '</b> ' : '') + esc(j.brand + ' ' + j.model) : '') +
+      (j.km !== '' ? ' · ' + kmf(j.km) : '') + '</span><span>' + eur(j.eur) + '</span></div>' +
+      '<div class="proc">' + esc(j.proc) + '</div>' +
+      '<div class="acts"><button class="editbtn" data-row="' + j.row + '">✎ Редактирай</button></div></div>';
+  }
+  // direct = true: натискане отваря редакцията (списък „Последни“)
+  // direct = false: натискане показва бутон „Редактирай“ (таб „Търсене“)
+  function bindJobs(box, direct) {
+    box.querySelectorAll('.job').forEach(el => el.onclick = () => {
+      const j = jobs.find(x => x.row === Number(el.dataset.row));
+      if (!j) return;
+      if (direct) { startEdit(j); return; }
+      const open = el.classList.contains('open');
+      box.querySelectorAll('.job.open').forEach(x => x.classList.remove('open'));
+      if (!open) el.classList.add('open');
+    });
+    box.querySelectorAll('.editbtn').forEach(b => b.onclick = ev => {
+      ev.stopPropagation();
+      const j = jobs.find(x => x.row === Number(b.dataset.row));
+      if (j) startEdit(j);
+    });
+  }
+  function renderRecent() {
+    const box = $('recent');
+    box.innerHTML = jobs.slice().sort(byDateDesc).slice(0, 12).map(j => jobHtml(j, true)).join('') || '<div class="hint">Няма записи.</div>';
+    bindJobs(box, true);
+  }
+
+  function fillForm(j) {
+    $('plate').value = j.plate || ''; $('brand').value = j.brand || ''; $('model').value = j.model || '';
+    $('km').value = j.km === '' ? '' : j.km; $('price').value = j.eur === '' ? '' : Number(j.eur).toFixed(2);
+    $('proc').value = j.proc || ''; $('date').value = j.iso || today();
+    $('client').value = j.client || ''; $('phone').value = j.phone || '';
+  }
+  function clearForm() {
+    ['plate', 'brand', 'model', 'km', 'price', 'proc', 'client', 'phone'].forEach(id => $(id).value = '');
+    $('km').placeholder = 'км';
+    $('date').value = today();
+    $('known').style.display = 'none';
+    ['brandChips', 'modelChips'].forEach(id => $(id).innerHTML = '');
+    renderProcChips();
+  }
+  function startEdit(j) {
+    editing = j;
+    showTab('add');
+    fillForm(j);
+    $('editBar').textContent = '✎ Редакция: ' + dt(j.iso) + ' · ' + (j.plate ? j.plate + ' · ' : '') + j.brand + ' ' + j.model;
+    $('editBar').style.display = 'block';
+    $('save').textContent = 'Запази промените';
+    $('del').style.display = 'block'; $('cancel').style.display = 'block';
+    $('msg').textContent = '';
+  }
+  function stopEdit() {
+    editing = null;
+    $('editBar').style.display = 'none';
+    $('save').textContent = 'Запиши';
+    $('del').style.display = 'none'; $('cancel').style.display = 'none';
+    clearForm();
+  }
+  $('cancel').onclick = stopEdit;
+  const busy = on => ['save', 'del', 'cancel'].forEach(id => $(id).disabled = on);
+
+  $('save').onclick = () => {
+    const p = {
+      plate: $('plate').value, brand: $('brand').value, model: $('model').value,
+      km: $('km').value, price: $('price').value, proc: $('proc').value.replace(/[\s+]+$/, ''), date: $('date').value,
+      client: $('client').value, phone: $('phone').value
+    };
+    if (!p.brand.trim() && !p.plate.trim()) return msg('Въведи марка или номер', false);
+    if (!p.proc.trim()) return msg('Въведи процедура', false);
+    if (isNaN(num(p.price))) return msg('Въведи цена', false);
+    busy(true);
+    const wasEdit = !!editing;
+    if (editing) { p.row = editing.row; p.origIso = editing.iso; p.origProc = editing.proc; }
+    google.script.run
+      .withSuccessHandler(a => {
+        busy(false);
+        const j = unpack(a);
+        if (wasEdit) { const i = jobs.findIndex(x => x.row === j.row); if (i >= 0) jobs[i] = j; }
+        else jobs.push(j);
+        procCache = procParts();
+        dirty();
+        stopEdit();
+        msg((wasEdit ? '✓ Променено: ' : '✓ Записано: ') + (j.plate ? j.plate + ' · ' : '') + j.brand + ' ' + j.model + ' · ' + eur(j.eur), true);
+        renderRecent();
+      })
+      .withFailureHandler(e => { busy(false); msg(e.message, false); })
+      [wasEdit ? 'updateJob' : 'addJob'](TOKEN, p);
+  };
+
+  $('del').onclick = () => {
+    if (!editing) return;
+    if (!confirm('Да изтрия ли записа ' + dt(editing.iso) + ' · ' + editing.brand + ' ' + editing.model + ' · ' + editing.proc + '?')) return;
+    busy(true);
+    google.script.run
+      .withSuccessHandler(row => {
+        busy(false);
+        jobs = jobs.filter(x => x.row !== row).map(x => { if (x.row > row) x.row--; return x; });
+        dirty();
+        stopEdit(); msg('✓ Изтрито', true); renderRecent();
+      })
+      .withFailureHandler(e => { busy(false); msg(e.message, false); })
+      .deleteJob(TOKEN, { row: editing.row, origIso: editing.iso, origProc: editing.proc });
+  };
+
+  // ---------- търсене ----------
+  let qTimer = null;
+  $('q').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(renderResults, 150); };
+
+  // период от Анализ: { key: '2026-11' или '2026', label: 'ное 26' }
+  let period = null;
+  function showPeriod(key, label) {
+    period = { key: key, label: label };
+    $('q').value = '';
+    showTab('find');
+  }
+
+  function renderResults() {
+    const raw = $('q').value.trim().toLowerCase();
+    const box = $('results');
+    const bad = jobs.filter(isBad);
+    const chip = $('periodChip');
+    if (period) {
+      chip.innerHTML = '<span>Период: <b>' + esc(period.label) + '</b></span><button id="clearPeriod">✕ махни</button>';
+      chip.style.display = 'flex';
+      $('clearPeriod').onclick = () => { period = null; renderResults(); };
+    } else chip.style.display = 'none';
+    if (raw === '!дата') {
+      $('qinfo').textContent = bad.length + ' записа с невалидна или бъдеща дата – натисни запис, за да поправиш датата:';
+      box.innerHTML = bad.sort((a, b) => b.row - a.row).map(j => jobHtml(j, 'full')).join('');
+      bindJobs(box);
+      return;
+    }
+    if (!raw && !period) {
+      $('qinfo').textContent = jobs.length + ' записа общо · последни ремонти:';
+      box.innerHTML = jobs.slice().sort(byDateDesc).slice(0, 30).map(j => jobHtml(j, 'full')).join('');
+      bindJobs(box);
+      return;
+    }
+    const toks = raw.split(/\s+/);
+    const toksP = toks.map(t => normPlate(t).toLowerCase());
+    const base = period ? jobs.filter(j => !j._bad && (period.key.length === 4 ? j.iso.slice(0, 4) === period.key : j._ym === period.key)) : jobs;
+    const hit = raw ? base.filter(j => toks.every((t, i) => j._hay.includes(t) || j._hay.includes(toksP[i]))) : base;
+    const groups = {};
+    hit.forEach(j => { const k = carKey(j); (groups[k] = groups[k] || []).push(j); });
+    const list = Object.values(groups).map(g => g.sort(byDateDesc)).sort((a, b) => byDateDesc(a[0], b[0]));
+    const tot = hit.reduce((s, j) => s + j._eur, 0);
+    $('qinfo').textContent = hit.length + ' записа · ' + list.length + (list.length === 1 ? ' кола' : ' коли') + (period ? ' · ' + eur(tot) : '');
+    const open = list.length <= 3 || !!period;
+    const limit = period ? 1000 : 60;
+    box.innerHTML = list.slice(0, limit).map(g => {
+      const f = g[0];
+      const total = g.reduce((s, j) => s + (Number(j.eur) || 0), 0);
+      const maxKm = Math.max.apply(null, g.map(j => Number(j.km) || 0));
+      return '<details class="car"' + (open ? ' open' : '') + '><summary>' +
+        '<div class="ttl">' + (f.plate ? '<span class="pl">' + esc(f.plate) + '</span>' : '') + esc(f.brand + ' ' + f.model) + '</div>' +
+        (function () { const o = f._np ? ownerOf(f._np) : null; return o ? '<div class="sub">' + esc(o.client || '') + phoneLinks(o.phone) + '</div>' : ''; })() +
+        '<div class="sub">' + g.length + (g.length === 1 ? ' ремонт' : ' ремонта') + ' · ' + eur(total) +
+        (maxKm ? ' · ' + kmf(maxKm) : '') + ' · посл. ' + dt(f.iso) + '</div></summary>' +
+        g.map(j => jobHtml(j, 'full')).join('') + '</details>';
+    }).join('') + (list.length > limit ? '<div class="hint">Показани са първите ' + limit + ' коли – уточни търсенето.</div>' : '');
+    bindJobs(box);
+  }
+
+
+  // ---------- анализ ----------
+  const MN = ['яну', 'фев', 'мар', 'апр', 'май', 'юни', 'юли', 'авг', 'сеп', 'окт', 'ное', 'дек'];
+  const mname = k => MN[Number(k.slice(5, 7)) - 1] + ' ' + k.slice(2, 4);
+  const eur0 = v => Math.round(v).toLocaleString('bg-BG') + ' €';
+  // кратко число за над стълбчетата: 840, 2,7k, 12k
+  const kf = v => v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k' : String(Math.round(v));
+  let statMode = '12';
+
+  // Наем = приход, който не е от кола: влиза в оборота, но не в ремонтите, колите и марките
+  const isRent = j => j._rent;
+  function agg(list) {
+    const rep = list.filter(j => !isRent(j));
+    const cars = new Set(rep.map(carKey));
+    const sum = list.reduce((s, j) => s + j._eur, 0);
+    const repSum = rep.reduce((s, j) => s + j._eur, 0);
+    return { sum: sum, rent: sum - repSum, repSum: repSum, n: rep.length, cars: cars.size };
+  }
+  function delta(cur, prev) {
+    if (!prev) return '';
+    const d = (cur - prev) / prev * 100;
+    return ' <span class="' + (d >= 0 ? 'up' : 'down') + '">' + (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(0) + '%</span>';
+  }
+  function monthKeys(n) {
+    const d = new Date(), out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const x = new Date(d.getFullYear(), d.getMonth() - i, 1);
+      out.push(x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'));
+    }
+    return out;
+  }
+
+  function renderStats() {
+    if (statsCache[statMode]) { $('statsBody').innerHTML = statsCache[statMode].html; bindStats(statsCache[statMode].pts); return; }
+    const ok = jobs.filter(j => !j._bad);
+    const curK = TODAY.slice(0, 7), day = TODAY.slice(8, 10);
+    const prevD = new Date(Number(curK.slice(0, 4)), Number(curK.slice(5, 7)) - 2, 1);
+    const prevK = prevD.getFullYear() + '-' + String(prevD.getMonth() + 1).padStart(2, '0');
+    const lyK = (Number(curK.slice(0, 4)) - 1) + curK.slice(4);
+
+    const cur = ok.filter(j => j._ym === curK);
+    const prevSame = ok.filter(j => j._ym === prevK && j.iso.slice(8, 10) <= day);
+    const prevFull = ok.filter(j => j._ym === prevK);
+    const lySame = ok.filter(j => j._ym === lyK && j.iso.slice(8, 10) <= day);
+    const a = agg(cur), ap = agg(prevSame), af = agg(prevFull), ly = agg(lySame);
+
+    let h = '<div class="card"><h3>Този месец – ' + mname(curK) + ' (до ' + dt(TODAY) + ')</h3>' +
+      '<div class="big">' + eur0(a.sum) + '</div>' +
+      (a.rent ? '<div class="sub">ремонти ' + eur0(a.repSum) + ' · наем ' + eur0(a.rent) + '</div>' : '') +
+      '<div class="kpis"><span><b>' + a.n + '</b> ремонта</span><span><b>' + a.cars + '</b> коли</span></div>' +
+      '<div class="sub" style="margin-top:8px">миналия месец до същия ден: ' + eur0(ap.sum) + delta(a.sum, ap.sum) +
+      ' · целия: ' + eur0(af.sum) + '</div>' +
+      '<div class="sub">същия период миналата година: ' + eur0(ly.sum) + delta(a.sum, ly.sum) + '</div></div>';
+
+    // колите този месец
+    const byCar = {};
+    cur.filter(j => !isRent(j)).forEach(j => {
+      const k = carKey(j);
+      const c = byCar[k] = byCar[k] || { plate: j.plate, name: j.brand + ' ' + j.model, n: 0, sum: 0, last: '' };
+      c.n++; c.sum += Number(j.eur) || 0; if (j.iso > c.last) c.last = j.iso;
+    });
+    const carList = Object.values(byCar).sort((x, y) => y.last.localeCompare(x.last));
+    h += '<div class="card"><h3>Коли този месец (' + carList.length + ')</h3>' +
+      (carList.length ? carList.map(c =>
+        '<div class="job" data-q="' + esc(c.plate || c.name) + '"><div class="top"><span>' + dt(c.last) + ' · ' +
+        (c.plate ? '<b style="color:#ff9800">' + esc(c.plate) + '</b> ' : '') + esc(c.name) +
+        (c.n > 1 ? ' <span class="sub">×' + c.n + '</span>' : '') + '</span><span>' + eur(c.sum) + '</span></div></div>').join('')
+        : '<div class="hint">Още няма ремонти този месец.</div>') + '</div>';
+
+    // оборот по месеци / години
+    let pts;
+    if (statMode === 'y') {
+      const ys = {};
+      ok.forEach(j => { const y = j.iso.slice(0, 4); ys[y] = ys[y] || []; ys[y].push(j); });
+      pts = Object.keys(ys).sort().map(y => Object.assign({ key: y, label: y, full: y }, agg(ys[y])));
+    } else {
+      const ms = {};
+      ok.forEach(j => { (ms[j._ym] = ms[j._ym] || []).push(j); });
+      pts = monthKeys(Number(statMode)).map(k => Object.assign({
+        key: k, full: mname(k),
+        label: k.slice(5, 7) === '01' ? k.slice(0, 4) : MN[Number(k.slice(5, 7)) - 1]   // януари показва годината
+      }, agg(ms[k] || [])));
+    }
+    const mx = Math.max.apply(null, pts.map(p => p.sum)) || 1;
+    const step = Math.ceil(pts.length / 6);
+    h += '<div class="card"><h3>Оборот</h3><div class="seg" id="statSeg">' +
+      [['12', '12 мес'], ['24', '24 мес'], ['y', 'По години']].map(o => '<button data-m="' + o[0] + '"' + (statMode === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') +
+      '</div><div class="vbars' + (pts.length > 14 ? ' many' : '') + '" id="vb">' +
+      pts.map((p, i) => '<div class="c' + (p.key === curK || p.key === curK.slice(0, 4) ? ' cur' : '') + '" data-i="' + i + '">' +
+        '<span class="v">' + (p.sum ? kf(p.sum) : '') + '</span>' +
+        '<div class="b" style="height:' + (p.sum / mx * 82) + '%"></div></div>').join('') +
+      '</div><div class="xl">' + pts.map((p, i) => '<span>' + ((i % step === 0 || i === pts.length - 1) && !(i !== pts.length - 1 && pts.length - 1 - i < step) ? esc(p.label) : '') + '</span>').join('') +
+      '</div><div class="pick" id="vbPick"><span class="sub">Докосни стълбче за подробности</span></div>';
+    // таблица
+    h += '<table class="yt"><tr><th>' + (statMode === 'y' ? 'Година' : 'Месец') + '</th><th>Оборот</th><th>Ремонти</th><th>Коли</th></tr>' +
+      pts.slice().reverse().filter(p => p.sum).map(p => '<tr class="clk" data-k="' + p.key + '" data-l="' + esc(p.full) + '"><td>' + esc(p.full) + ' ›</td><td><b>' + eur0(p.sum) + '</b>' +
+        (p.rent ? '<div class="sub" style="font-size:11px">в т.ч. наем ' + eur0(p.rent) + '</div>' : '') + '</td><td>' + p.n + '</td><td>' + p.cars + '</td></tr>').join('') +
+      '</table></div>';
+
+    // топ марки за последните 12 месеца
+    const k12 = monthKeys(12)[0];
+    const last12 = ok.filter(j => j._ym >= k12 && !j._rent);
+    const br = {};
+    last12.forEach(j => { const b = j.brand || '—'; br[b] = br[b] || { n: 0, sum: 0 }; br[b].n++; br[b].sum += Number(j.eur) || 0; });
+    const top = Object.keys(br).map(b => Object.assign({ b: b }, br[b])).sort((x, y) => y.sum - x.sum).slice(0, 8);
+    if (top.length) {
+      const tm = top[0].sum || 1;
+      h += '<div class="card"><h3>Топ марки – последните 12 месеца</h3>' + top.map(t => {
+        // колите от тази марка: по номер (или модел, ако няма номер)
+        const cs = {};
+        last12.filter(j => (j.brand || '—') === t.b).forEach(j => {
+          const k = carKey(j);
+          const c = cs[k] = cs[k] || { plate: j.plate, model: j.model, n: 0, sum: 0, last: '' };
+          c.n++; c.sum += Number(j.eur) || 0; if (j.iso > c.last) c.last = j.iso;
+        });
+        const list = Object.values(cs).sort((x, y) => y.sum - x.sum);
+        return '<details class="grp"><summary><div class="hb"><div class="h"><span>' + esc(t.b) + ' <span class="sub">▾ ' + t.n + ' ремонта · ' + list.length + (list.length === 1 ? ' кола' : ' коли') + '</span></span><span>' + eur0(t.sum) + '</span></div>' +
+          '<div class="t"><div style="width:' + (t.sum / tm * 100) + '%"></div></div></div></summary><div class="grp-items">' +
+          list.map(c => '<div class="job" data-q="' + esc(c.plate || (t.b + ' ' + c.model)) + '"><div class="top"><span>' +
+            (c.plate ? '<b style="color:#ff9800">' + esc(c.plate) + '</b> ' : '') + esc(t.b + ' ' + c.model) +
+            (c.n > 1 ? ' <span class="sub">×' + c.n + '</span>' : '') + ' <span class="sub">· посл. ' + dt(c.last) + '</span></span><span>' + eur(c.sum) + '</span></div></div>').join('') +
+          '</div></details>';
+      }).join('') + '<div class="hint">Натисни марка, за да видиш колите; натисни кола за историята ѝ.</div></div>';
+    }
+
+    $('statsBody').innerHTML = h;
+    statsCache[statMode] = { html: h, pts: pts };
+    bindStats(pts);
+  }
+
+  function bindStats(pts) {
+    $('statSeg').querySelectorAll('button').forEach(b => b.onclick = () => { statMode = b.dataset.m; renderStats(); });
+    $('statsBody').querySelectorAll('tr.clk').forEach(tr => tr.onclick = () => showPeriod(tr.dataset.k, tr.dataset.l));
+    $('vb').querySelectorAll('.c').forEach(c => c.onclick = () => {
+      $('vb').querySelectorAll('.c').forEach(x => x.classList.remove('sel'));
+      c.classList.add('sel');
+      const p = pts[Number(c.dataset.i)];
+      $('vbPick').innerHTML = '<b>' + esc(p.full) + '</b>: ' + eur0(p.sum) + (p.rent ? ' (наем ' + eur0(p.rent) + ')' : '') + ' · ' + p.n + ' ремонта · ' + p.cars + ' коли' +
+        (p.sum ? '<a href="#" id="pickGo">виж записите ›</a>' : '');
+      if ($('pickGo')) $('pickGo').onclick = e => { e.preventDefault(); showPeriod(p.key, p.full); };
+    });
+    $('statsBody').querySelectorAll('.job[data-q]').forEach(el => el.onclick = () => {
+      period = null; $('q').value = el.dataset.q; showTab('find');
+    });
+  }
+
+  // ---------- старт ----------
+  // лента за зареждане: расте плавно до ~95%, докато чакаме сървъра; 100% при пристигане на данните
+  let ldP = 0, ldTimer = null;
+  const STAGES = [[0, 'Свързване със сървъра…'], [25, 'Зареждане на ремонтите…'], [60, 'Подготовка на данните…'], [85, 'Почти готово…']];
+  function ldSet(p) {
+    ldP = p;
+    $('ldFill').style.width = p.toFixed(1) + '%';
+    $('ldPct').textContent = Math.floor(p) + '%';
+    const st = STAGES.filter(x => p >= x[0]).pop();
+    $('ldStage').textContent = st ? st[1] : '';
+  }
+  function ldStart() { ldTimer = setInterval(() => ldSet(ldP + (95 - ldP) * 0.035), 120); }
+  function ldDone() {
+    clearInterval(ldTimer);
+    ldSet(100);
+    $('ldStage').textContent = 'Готово';
+    setTimeout(() => $('loader').classList.add('hide'), 250);
+  }
+
+  function boot(d) {
+    jobs = d.jobs.map(unpack);
+    catalog = d.catalog || {};
+    procCache = procParts();
+    loaded = true;
+    dirty();
+    renderRecent();
+    renderProcChips();
+    const active = document.querySelector('.tabs button.active').dataset.t;
+    if (active === 'find') renderResults();
+    if (active === 'stats') renderStats();
+  }
+
+  // локално копие от последното зареждане → приложението се отваря веднага, после се опреснява
+  const LS_KEY = 'svc_cache_v2';
+  function lsGet() { try { const v = localStorage.getItem(LS_KEY); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function lsPut(str) { try { localStorage.setItem(LS_KEY, str); } catch (e) {} }
+
+  $('date').value = today();
+  ldStart();
+  const local = lsGet();
+  if (local && local.jobs) {
+    boot(local);
+    ldDone();
+    $('refreshing').style.display = 'block';
+  }
+  google.script.run
+    .withSuccessHandler(str => {
+      const d = typeof str === 'string' ? JSON.parse(str) : str;
+      if (!editing) boot(d);           // не пипаме формата, ако в момента се редактира
+      else { jobs = d.jobs.map(unpack); catalog = d.catalog || {}; procCache = procParts(); loaded = true; dirty(); }
+      lsPut(typeof str === 'string' ? str : JSON.stringify(str));
+      ldDone();
+      $('refreshing').style.display = 'none';
+    })
+    .withFailureHandler(e => {
+      ldDone();
+      $('refreshing').style.display = 'none';
+      msg((local ? 'Показани са последно заредените данни. ' : '') + 'Грешка при зареждане: ' + e.message, false);
+    })
+    .getData(TOKEN);
+</script>
+</body>
+</html>
